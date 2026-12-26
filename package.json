@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run src",
-    "e2e": "playwright test tests"
+    "e2e": "playwright test tests",
+    "test:pwa": "npm run build && node pwa-update.mjs"
   },
   "dependencies": {
     "@fontsource/fredoka": "https://registry.npmjs.org/@fontsource/fredoka/-/fredoka-6.0.0.tgz",

@@ -29,3 +29,7 @@ El inicio muestra una vista previa del tablero y permite continuar si queda una 
 El generador coloca parejas vecinas sobre una circunferencia, mueve un extremo cada vez a un hueco libre y conserva los movimientos inversos. Los límites de cruces y la longitud de mezcla están en src/generator.ts. Las pistas colocan extremos en su destino, usando un hueco temporal si quedan ciclos. Una pista puede aumentar los cruces temporalmente.
 
 El almacenamiento local conserva semilla, historial, pistas y preferencias. La vibración depende del navegador y el dispositivo.
+
+### Actualizaciones de la PWA
+
+La aplicación comprueba versiones nuevas al arrancar, al recuperar el foco o la conexión y una vez por minuto en primer plano, sin reutilizar la caché HTTP del service worker. Si hay una nueva versión instalada, espera hasta la portada para recargar, conservando el progreso y los ajustes. No borra los datos locales y mantiene el funcionamiento sin conexión. `npm run test:pwa` reproduce la actualización con la caché HTTP de GitHub Pages.

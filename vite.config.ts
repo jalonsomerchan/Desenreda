@@ -8,6 +8,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false,
       scope: base,
       manifest: {
         start_url: base,
@@ -24,7 +25,7 @@ export default defineConfig({
           type: 'image/png',
         })),
       },
-      workbox: { globPatterns: ['**/*.{html,js,css,woff2,jpg,png}'] },
+      workbox: { globPatterns: ['**/*.{html,js,css,woff2,jpg,png}'], cleanupOutdatedCaches: true, skipWaiting: true, clientsClaim: true },
     }),
   ],
 })

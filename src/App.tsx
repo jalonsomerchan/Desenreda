@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   House,
   Play,
@@ -27,6 +27,7 @@ import { crosses } from './geometry'
 import { fresh, load, replay, save } from './storage'
 import { move, hint, type Move } from './rules'
 import { sound } from './audio'
+import { hasPwaUpdate, subscribePwaUpdate } from './pwa'
 
 function preferences() {
   const defaults = {
@@ -76,6 +77,18 @@ export default function App() {
   const hits = crosses(pos, puzzle.holes).length
   const animated = prefs.Animaciones
   const canContinue = !!saved && hits > 0
+  const pwaUpdate = useSyncExternalStore(subscribePwaUpdate, hasPwaUpdate)
+  const reloading = useRef(false)
+  useEffect(() => {
+    // Desenreda has no pause; wait until the player returns to the home screen.
+    if (!pwaUpdate || reloading.current || !home || modal) return
+    if (saved && !save(saved)) return
+    try {
+      localStorage.setItem('prefs', JSON.stringify(prefs))
+    } catch { return }
+    reloading.current = true
+    window.location.reload()
+  }, [pwaUpdate, home, modal, saved, prefs])
   useEffect(() => {
     if (saved) save(saved)
   }, [saved])
@@ -125,6 +138,11 @@ export default function App() {
           <Settings />
         </button>
       </header>
+      {pwaUpdate && !home && !modal && (
+        <aside className="pwa-update-notice" role="status">
+          Actualización lista · se aplicará al volver al inicio
+        </aside>
+      )}
       <main>
         {home ? (
           <motion.div

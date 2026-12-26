@@ -20,8 +20,10 @@ export function replay(
 export function save(game: Game) {
   try {
     localStorage.setItem('desenreda-v1', JSON.stringify(game))
+    return true
   } catch {
     /* private mode */
+    return false
   }
 }
 export function load() {
