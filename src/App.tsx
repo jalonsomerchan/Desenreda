@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import {
   House,
   Play,
@@ -24,8 +30,8 @@ import confetti from 'canvas-confetti'
 import Board from './Board'
 import { generate, levels } from './generator'
 import { crosses } from './geometry'
-import { fresh, load, replay, save } from './storage'
-import { move, hint, type Move } from './rules'
+import { fresh, load, replayState, save } from './storage'
+import { move, lift, hint, layeredHint, type Move } from './rules'
 import { sound } from './audio'
 import { hasPwaUpdate, subscribePwaUpdate } from './pwa'
 
@@ -72,8 +78,13 @@ export default function App() {
   const [modal, open] = useState('')
   const { level, seed, history, hints } = game
   const { n, name } = levels[level]
-  const puzzle = useMemo(() => generate(level, seed), [level, seed])
-  const pos = useMemo(() => replay(game, puzzle.pos), [game, puzzle])
+  const classic = game.rulesVersion !== 2
+  const puzzle = useMemo(
+    () => generate(level, seed, classic),
+    [level, seed, classic],
+  )
+  const board = useMemo(() => replayState(game, puzzle), [game, puzzle])
+  const { pos, order } = board
   const hits = crosses(pos, puzzle.holes).length
   const animated = prefs.Animaciones
   const canContinue = !!saved && hits > 0
@@ -85,7 +96,9 @@ export default function App() {
     if (saved && !save(saved)) return
     try {
       localStorage.setItem('prefs', JSON.stringify(prefs))
-    } catch { return }
+    } catch {
+      return
+    }
     reloading.current = true
     window.location.reload()
   }, [pwaUpdate, home, modal, saved, prefs])
@@ -104,11 +117,18 @@ export default function App() {
     const timer = setTimeout(() => open('¡Desenredado!'), animated ? 850 : 0)
     return () => clearTimeout(timer)
   }, [hits, animated, home])
-  function play(step: Move, isHint = false) {
-    const next = move(pos, step, n)
+  function play(step: Move | undefined, isHint = false) {
+    if (!step || (isHint && !hints)) return
+    const next = classic
+      ? move(pos, step, n)
+      : lift(board, step, puzzle.holes).pos
     if (pos === next || !hits) return
     const win = !crosses(next, puzzle.holes).length
-    set({ ...game, history: [...history, step], hints: hints - Number(isHint) })
+    set({
+      ...game,
+      history: [...history, step],
+      hints: hints - Number(isHint),
+    })
     if (prefs.Sonido) sound(win)
     if (prefs.Vibración) navigator.vibrate?.(win ? [24, 40, 36] : 12)
     if (win && animated)
@@ -156,6 +176,8 @@ export default function App() {
                 key={seed}
                 pos={pos}
                 holes={puzzle.holes}
+                order={order}
+                classic={classic}
                 animated={false}
                 won={false}
                 onMove={() => {}}
@@ -215,10 +237,17 @@ export default function App() {
                 <b>{history.length}</b> Movimientos
               </span>
             </div>
+            {classic && (
+              <p className="classic-notice">
+                Partida anterior · la nueva regla se aplica al empezar otra.
+              </p>
+            )}
             <Board
               key={level + '-' + seed}
               pos={pos}
               holes={puzzle.holes}
+              order={order}
+              classic={classic}
               animated={animated}
               won={!hits}
               onMove={play}
@@ -243,12 +272,19 @@ export default function App() {
                 disabled={!hints || !hits}
                 onClick={() =>
                   play(
-                    hint(
-                      pos,
-                      puzzle.goal,
-                      n,
-                      (p) => crosses(p, puzzle.holes).length,
-                    ),
+                    classic
+                      ? hint(
+                          pos,
+                          puzzle.goal,
+                          n,
+                          (p) => crosses(p, puzzle.holes).length,
+                        )
+                      : layeredHint(
+                          board,
+                          puzzle.goal,
+                          puzzle.holes,
+                          board.solution,
+                        ),
                     true,
                   )
                 }
@@ -325,8 +361,10 @@ export default function App() {
               <>
                 <p>
                   <Shuffle />
-                  Separa las cuerdas hasta que no quede ningún cruce. Los
-                  colores solo te ayudan a distinguirlas.
+                  Separa las cuerdas hasta que no quede ningún cruce. Solo
+                  puedes mover una cuerda si no tiene otra encima. Las
+                  bloqueadas están oscurecidas; tócalas para ver cuáles debes
+                  apartar.
                 </p>
                 <p>
                   <Hand />
@@ -335,8 +373,8 @@ export default function App() {
                 </p>
                 <p>
                   <Lightbulb />
-                  Cada pista mueve un extremo hacia una solución. Tienes tres
-                  por partida.
+                  Cada pista mueve un extremo libre hacia una solución. Tienes
+                  tres por partida.
                 </p>
                 <button className="gold" onClick={() => open('')}>
                   Entendido

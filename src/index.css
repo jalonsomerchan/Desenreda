@@ -1,6 +1,6 @@
-@import '@fontsource/fredoka/latin-600.css';
-@import '@fontsource/outfit/latin-500.css';
-@import '@fontsource/outfit/latin-600.css';
+@import "@fontsource/fredoka/latin-600.css";
+@import "@fontsource/outfit/latin-500.css";
+@import "@fontsource/outfit/latin-600.css";
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -219,17 +219,17 @@ em {
   width: 44px;
 }
 .switch:before {
-  content: '';
+  content: "";
   display: block;
   width: 18px;
   height: 18px;
   background: white;
   border-radius: 50%;
 }
-[aria-checked='true'] .switch {
+[aria-checked="true"] .switch {
   background: #11b497;
 }
-[aria-checked='true'] .switch:before {
+[aria-checked="true"] .switch:before {
   margin-left: auto;
 }
 p {
@@ -460,5 +460,47 @@ p svg {
 @media (max-width: 355px) {
   header:not(.homeHeader) h1 {
     font-size: 21px;
+  }
+}
+.board-wrap {
+  position: relative;
+  width: 100%;
+  line-height: 0;
+}
+.rope-locked {
+  filter: brightness(0.65) saturate(0.82);
+}
+.rope-blocker {
+  filter: drop-shadow(0 0 4px #ffe29a);
+}
+.blocked-notice {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #182841;
+  color: #ffe29a;
+  border: 1px solid #ffe29a88;
+  border-radius: 20px;
+  box-shadow: 0 3px 12px #0006;
+  padding: 8px 12px;
+  font-size: clamp(11px, 3vw, 15px);
+  text-align: center;
+  line-height: 1.15;
+  width: max-content;
+  max-width: 90%;
+  pointer-events: none;
+}
+.classic-notice {
+  margin: 0;
+  font-size: 13px;
+  text-align: center;
+}
+@media (max-height: 590px) and (orientation: landscape) {
+  .classic-notice {
+    grid-column: 1 / -1;
+  }
+  .blocked-notice {
+    bottom: 8px;
   }
 }

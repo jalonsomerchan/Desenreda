@@ -16,7 +16,17 @@ export default defineConfig({
     url: baseURL,
   },
   projects: [
-    { name: 'chromium' },
+    {
+      name: 'chromium',
+      use: {
+        launchOptions: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
+          ? {
+              executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
+              args: ['--no-sandbox', '--disable-dev-shm-usage'],
+            }
+          : {},
+      },
+    },
     { name: 'webkit', use: { browserName: 'webkit' } },
   ],
 })

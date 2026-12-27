@@ -2,6 +2,8 @@ import { colors } from './colors'
 import {
   memo,
   useLayoutEffect,
+  useEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent,
@@ -9,7 +11,7 @@ import {
 import { animate, motion } from 'motion/react'
 import { Cap, Materials, Socket } from './Materials'
 import { crosses, type Point } from './geometry'
-import type { Move } from './rules'
+import { blockers, blockingFrontier, type Move } from './rules'
 
 const Rope = memo(function Rope({
   a,
@@ -125,6 +127,8 @@ const Rope = memo(function Rope({
 type Props = {
   holes: Point[]
   pos: number[]
+  order: number[]
+  classic: boolean
   onMove: (m: Move) => void
   animated: boolean
   won: boolean
@@ -136,9 +140,28 @@ type Gesture = {
   tap: boolean
   moved: boolean
 }
-export default function Board({ holes, pos, onMove, animated, won }: Props) {
+export default function Board({
+  holes,
+  pos,
+  order,
+  classic,
+  onMove,
+  animated,
+  won,
+}: Props) {
   const n = holes.length
   const scale = n === 14 ? 1.12 : n === 22 ? 0.89 : n === 32 ? 0.75 : 0.61
+  const blocked = useMemo(
+    () =>
+      classic ? new Map<number, number[]>() : blockers({ pos, order }, holes),
+    [pos, order, holes, classic],
+  )
+  const [denied, deny] = useState<number | null>(null)
+  useEffect(() => {
+    if (denied === null) return
+    const timeout = setTimeout(() => deny(null), 2200)
+    return () => clearTimeout(timeout)
+  }, [denied])
   const [selected, select] = useState(-1)
   const [cursor, setCursor] = useState<Point>()
   const gesture = useRef<Gesture | null>(null)
@@ -153,6 +176,7 @@ export default function Board({ holes, pos, onMove, animated, won }: Props) {
   }
   if (prev !== pos) {
     select(-1)
+    deny(null)
     setCursor(undefined)
     const now = crosses(pos, holes)
     flash(
@@ -194,6 +218,12 @@ export default function Board({ holes, pos, onMove, animated, won }: Props) {
       clear()
       return
     }
+    if (id >= 0 && blocked.has(id & ~1)) {
+      clear()
+      deny(id & ~1)
+      return
+    }
+    deny(null)
     e.currentTarget.setPointerCapture(e.pointerId)
     gesture.current = {
       pointer: e.pointerId,
@@ -223,83 +253,153 @@ export default function Board({ holes, pos, onMove, animated, won }: Props) {
     const h = near(point(e))
     if (!g.tap && !g.moved && h === pos[g.id]) return
     clear()
-    if (h >= 0 && !pos.includes(h)) onMove([g.id, h])
+    if (h >= 0 && !pos.includes(h) && !blocked.has(g.id & ~1)) onMove([g.id, h])
   }
   const target = cursor ? near(cursor) : -1
-  const ids = pos.map((_, i) => i).filter((i) => i % 2 === 0)
+  const ids = [...order]
   const chosen = selected & ~1
-  if (selected >= 0) ids.push(...ids.splice(ids.indexOf(chosen), 1))
+  if (selected >= 0 && !blocked.has(chosen))
+    ids.push(...ids.splice(ids.indexOf(chosen), 1))
+  const highlighted = denied === null ? [] : blockingFrontier(denied, blocked)
   const at = (i: number) => (selected === i && cursor ? cursor : holes[pos[i]])
   return (
-    <svg
-      className="board"
-      viewBox="0 0 600 602"
-      aria-label="Tablero de cuerdas"
-      onPointerDown={down}
-      onPointerMove={track}
-      onPointerUp={up}
-      onPointerCancel={clear}
-      style={{ cursor: cursor ? 'grabbing' : undefined }}
-    >
-      <Materials />
-      {holes.map(({ x, y }, i) => (
-        <g key={i} transform={`translate(${x} ${y}) scale(${scale})`}>
-          <Socket />
-          {selected >= 0 && !pos.includes(i) && (
-            <circle
-              r="22"
-              fill="none"
-              stroke="#fff9cd"
-              strokeWidth={target === i ? 7 : 3}
+    <div className="board-wrap">
+      <svg
+        className="board"
+        viewBox="0 0 600 602"
+        aria-label="Tablero de cuerdas"
+        onPointerDown={down}
+        onPointerMove={track}
+        onPointerUp={up}
+        onPointerCancel={clear}
+        style={{ cursor: cursor ? 'grabbing' : undefined }}
+      >
+        <Materials />
+        {holes.map(({ x, y }, i) => (
+          <g key={i} transform={`translate(${x} ${y}) scale(${scale})`}>
+            <Socket />
+            {selected >= 0 && !pos.includes(i) && (
+              <circle
+                r="22"
+                fill="none"
+                stroke="#fff9cd"
+                strokeWidth={target === i ? 7 : 3}
+              />
+            )}
+          </g>
+        ))}
+        {ids.map((i) => (
+          <g
+            key={i}
+            data-rope={i}
+            data-blocked={blocked.has(i)}
+            data-highlighted={highlighted.includes(i)}
+            className={
+              highlighted.includes(i)
+                ? 'rope-blocker'
+                : blocked.has(i)
+                  ? 'rope-locked'
+                  : undefined
+            }
+          >
+            {highlighted.includes(i) && (
+              <line
+                x1={at(i).x}
+                y1={at(i).y}
+                x2={at(i + 1).x}
+                y2={at(i + 1).y}
+                stroke="#ffe29a"
+                strokeWidth={38 * scale}
+                strokeLinecap="round"
+                opacity=".8"
+              />
+            )}
+            <Rope
+              a={at(i)}
+              b={at(i + 1)}
+              color={colors[i / 2]}
+              scale={scale}
+              active={chosen === i}
+              drag={chosen === i && !!cursor}
+              animated={animated}
+              won={won}
             />
-          )}
-        </g>
-      ))}
-      {ids.map((i) => (
-        <g key={i} opacity={selected < 0 || chosen === i ? 1 : 0.54}>
-          <Rope
-            a={at(i)}
-            b={at(i + 1)}
-            color={colors[i / 2]}
-            scale={scale}
-            active={chosen === i}
-            drag={chosen === i && !!cursor}
-            animated={animated}
-            won={won}
+          </g>
+        ))}
+        {sparks.map(({ x, y }, i) => (
+          <g key={pos.join() + i} transform={`translate(${x} ${y})`}>
+            <motion.path
+              d="M0 -21 Q2 -2 17 0 Q2 2 0 21 Q-2 2 -17 0 Q-2 -2 0 -21"
+              fill="white"
+              initial={{ scale: 0 }}
+              animate={{ scale: [0, 1, 0], opacity: [1, 1, 0] }}
+              transition={{ duration: 0.46 }}
+            />
+          </g>
+        ))}
+        {pos.map(
+          (hole, id) =>
+            blocked.has(id & ~1) && (
+              <g
+                key={id}
+                transform={`translate(${holes[hole].x} ${holes[hole].y}) scale(${scale})`}
+                pointerEvents="none"
+              >
+                <circle
+                  r="11"
+                  fill="#19263c"
+                  stroke="#f6e8cd"
+                  strokeWidth="1.5"
+                />
+                <path
+                  d="M-4 -1 V-4 A4 4 0 0 1 4 -4 V-1"
+                  fill="none"
+                  stroke="#f6e8cd"
+                  strokeWidth="2"
+                />
+                <rect
+                  x="-6"
+                  y="-1"
+                  width="12"
+                  height="8"
+                  rx="2"
+                  fill="#f6e8cd"
+                />
+              </g>
+            ),
+        )}
+        {holes.map(({ x, y }, i) => (
+          <circle
+            key={i}
+            data-hole={i}
+            data-end={pos.indexOf(i)}
+            data-locked={pos.includes(i) && blocked.has(pos.indexOf(i) & ~1)}
+            cx={x}
+            cy={y}
+            r={Math.min(43, 790 / n)}
+            fill="transparent"
+            style={{
+              cursor: cursor
+                ? 'grabbing'
+                : pos.includes(i)
+                  ? blocked.has(pos.indexOf(i) & ~1)
+                    ? 'not-allowed'
+                    : 'grab'
+                  : selected >= 0
+                    ? 'pointer'
+                    : 'default',
+            }}
           />
-        </g>
-      ))}
-      {sparks.map(({ x, y }, i) => (
-        <g key={pos.join() + i} transform={`translate(${x} ${y})`}>
-          <motion.path
-            d="M0 -21 Q2 -2 17 0 Q2 2 0 21 Q-2 2 -17 0 Q-2 -2 0 -21"
-            fill="white"
-            initial={{ scale: 0 }}
-            animate={{ scale: [0, 1, 0], opacity: [1, 1, 0] }}
-            transition={{ duration: 0.46 }}
-          />
-        </g>
-      ))}
-      {holes.map(({ x, y }, i) => (
-        <circle
-          key={i}
-          data-hole={i}
-          data-end={pos.indexOf(i)}
-          cx={x}
-          cy={y}
-          r={Math.min(43, 790 / n)}
-          fill="transparent"
-          style={{
-            cursor: cursor
-              ? 'grabbing'
-              : pos.includes(i)
-                ? 'grab'
-                : selected >= 0
-                  ? 'pointer'
-                  : 'default',
-          }}
-        />
-      ))}
-    </svg>
+        ))}
+      </svg>
+      {denied !== null && highlighted.length > 0 && (
+        <div className="blocked-notice" role="status">
+          Aparta primero{' '}
+          {highlighted.length === 1
+            ? 'el hilo resaltado'
+            : 'los hilos resaltados'}
+        </div>
+      )}
+    </div>
   )
 }
