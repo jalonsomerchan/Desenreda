@@ -1,3 +1,4 @@
+import { track, completion } from "./analytics";
 import {
   useEffect,
   useMemo,
@@ -124,6 +125,8 @@ export default function App() {
       : lift(board, step, puzzle.holes).pos
     if (pos === next || !hits) return
     const win = !crosses(next, puzzle.holes).length
+    if (isHint) track('hint_used', { level: level + 1 })
+    if (win) completion({ level: level + 1 })
     set({
       ...game,
       history: [...history, step],
@@ -135,6 +138,7 @@ export default function App() {
       void confetti({ particleCount: 130, spread: 95, origin: { y: 0.63 } })
   }
   function start(i: number) {
+    track('game_start', { level: i + 1 })
     set(!saved && i === 0 ? preview : fresh(i))
     setHome(false)
     open('')
@@ -255,7 +259,7 @@ export default function App() {
             <nav>
               <button
                 disabled={!history.length || !hits}
-                onClick={() => set({ ...game, history: history.slice(0, -1) })}
+                onClick={() => { track('undo_used', { level: level + 1 }); set({ ...game, history: history.slice(0, -1) }) }}
               >
                 <Undo2 />
                 Deshacer
@@ -357,7 +361,8 @@ export default function App() {
                   </button>
                 )
               })}
-            {modal === 'Cómo jugar' && (
+            {modal === 'Ajustes' && <p style={{fontSize: "0.8rem", lineHeight: 1.4}}>Analítica de juego: contamos aperturas, acciones y resultados agregados, además del tipo de dispositivo y navegador. No guardamos tu IP, User-Agent completo ni identificadores en la analítica, ni usamos cookies de medición. Respetamos DNT y GPC del navegador.</p>}
+{modal === 'Cómo jugar' && (
               <>
                 <p>
                   <Shuffle />
@@ -390,6 +395,8 @@ export default function App() {
                 <button
                   className="gold"
                   onClick={() => {
+                    track('restart', { level: level + 1 })
+                    track('game_start', { level: level + 1 })
                     set({ ...game, history: [] })
                     open('')
                   }}
